@@ -3,3 +3,9 @@ state: ../.state
 host: 127.0.0.1
 port: 18743
 writes: false
+anki:
+  url: http://127.0.0.1:8765
+  key_file: anki-key
+  allowed_decks: [MCP Test]
+  allow_sync: false
+  sync_after_write: false

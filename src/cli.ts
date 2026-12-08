@@ -9,6 +9,7 @@ import { z } from "zod";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { TokenStore } from "./token-store.js";
+import { Anki } from "./anki.js";
 import { Store } from "./store.js";
 import { server } from "./server.js";
 import { MAX_RPC_BYTES } from "./limits.js";
@@ -19,6 +20,21 @@ const schema = z
     host: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
     port: z.number().int().min(1).max(65535).default(18743),
     writes: z.boolean().default(false),
+    anki: z
+      .object({
+        url: z.string().default("http://127.0.0.1:8765"),
+        key_file: z.string().min(1),
+        allowed_decks: z
+          .array(z.string().regex(/^[\p{L}\p{N} _:-]{1,100}$/u))
+          .min(1),
+        allow_sync: z.boolean().default(false),
+        sync_after_write: z.boolean().default(false),
+      })
+      .strict()
+      .refine(
+        (a) => !a.sync_after_write || a.allow_sync,
+        "sync_after_write requires allow_sync",
+      ),
   })
   .strict();
 async function main() {
@@ -49,6 +65,13 @@ async function main() {
         host: "127.0.0.1",
         port: 18743,
         writes: false,
+        anki: {
+          url: "http://127.0.0.1:8765",
+          key_file: "anki-key",
+          allowed_decks: ["MCP Test"],
+          allow_sync: false,
+          sync_after_write: false,
+        },
       }),
       { flag: "wx", mode: 0o600 },
     );
@@ -78,7 +101,12 @@ async function main() {
     return;
   }
   if (command !== "serve") throw Error("Unknown command");
-  const store = new Store(state, c.writes);
+  const key = fs
+    .readFileSync(path.resolve(path.dirname(file), c.anki.key_file), "utf8")
+    .trim();
+  if (key.length < 24)
+    throw Error("AnkiConnect key must be at least 24 characters");
+  const store = new Store(state, c.writes, new Anki({ ...c.anki, key }));
   if (v.transport === "stdio") {
     tokens.db.close();
     const mcp = server(

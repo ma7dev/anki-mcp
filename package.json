@@ -25,7 +25,7 @@
     "prettier": "3.10.2",
     "typescript": "5.9.3"
   },
-  "description": "Anki MCP development scaffold",
+  "description": "Source-linked Anki MCP with guarded edits and a self-hosted Anki runtime",
   "license": "MIT",
   "overrides": {
     "esbuild": "$esbuild"

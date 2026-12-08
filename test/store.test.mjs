@@ -1,112 +1,130 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as fs from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Store } from "../dist/store.js";
-test("Exact approvals, owner/context isolation, revision conflicts and durable receipts", async (t) => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mcp-template-"));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  let s = new Store(dir, true);
-  const change = {
-    request_id: "one",
-    key: "sample",
-    action: "put",
-    value: "synthetic",
-    expected_revision: null,
-  };
-  const pending = s.request("a", "chat-one", change);
-  assert.equal(s.list().items.length, 0);
-  assert.throws(
-    () => s.approve("b", "chat-one", pending.approval_id, true),
-    /wrong-owner/,
-  );
-  assert.throws(
-    () => s.approve("a", "chat-two", pending.approval_id, true),
-    /wrong-owner/,
-  );
-  const saved = s.approve("a", "chat-one", pending.approval_id, true);
-  assert.equal(saved.saved, true);
-  assert.equal(
-    s.approve("a", "chat-one", pending.approval_id, true).replayed,
-    true,
-  );
-  assert.throws(
-    () => s.request("a", "chat-one", { ...change, value: "different" }),
-    /reused/,
-  );
-  s.close();
-  s = new Store(dir, true);
-  assert.equal(s.request("a", "chat-one", change).replayed, true);
-  const conflict = s.request("a", "chat-one", {
+import { fixture, change } from "./fake-anki.mjs";
+function setup(t, writes = true) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "anki-test-"));
+  const f = fixture();
+  let now = 100;
+  const s = new Store(dir, writes, f.anki, () => now);
+  t.after(() => {
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { s, f, expire: () => (now += 900001) };
+}
+test("approval isolation, create replay and edit preserve card scheduling", async (t) => {
+  const { s, f } = setup(t);
+  const p = s.request("a", "chat", change);
+  assert.equal(f.writes, 0);
+  await assert.rejects(s.approve("a", "other", p.approval_id, true));
+  const result = await s.approve("a", "chat", p.approval_id, true);
+  assert.equal(result.saved, true);
+  await s.approve("a", "chat", p.approval_id, true);
+  assert.equal(f.writes, 1);
+  const q = s.request("a", "chat", {
     ...change,
-    request_id: "conflict",
+    request_id: "edit",
+    action: "update",
+    id: result.note.id,
+    expected_revision: result.note.revision,
+    back: "Changed",
   });
-  assert.throws(
-    () => s.approve("a", "chat-one", conflict.approval_id, true),
-    /Revision conflict/,
-  );
-  const deletion = s.request("a", "chat-one", {
-    request_id: "delete",
-    key: "sample",
-    action: "delete",
-    expected_revision: saved.revision,
-  });
-  assert.equal(s.list().items.length, 1);
-  assert.equal(
-    s.approve("a", "chat-one", deletion.approval_id, true).deleted,
-    true,
-  );
-  assert.equal(s.list().items.length, 0);
-  s.close();
-  const read = new Store(dir, false);
-  assert.throws(() => read.request("a", "", change), /disabled/);
-  read.close();
+  const after = await s.approve("a", "chat", q.approval_id, true);
+  assert.deepEqual(after.note.cards, result.note.cards);
+  assert.notEqual(after.note.revision, result.note.revision);
+  assert.equal(f.writes, 2);
 });
-test("Expiry and rejection cannot mutate items", async (t) => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mcp-expiry-"));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  let now = 1;
-  const s = new Store(dir, true, () => now);
-  t.after(() => s.close());
-  const c = {
-    request_id: "one",
-    key: "sample",
-    action: "put",
-    value: "x",
-    expected_revision: null,
-  };
-  const p = s.request("a", "", c);
-  s.approve("a", "", p.approval_id, false);
-  assert.throws(() => s.approve("a", "", p.approval_id, true), /Invalid/);
-  const p2 = s.request("a", "", { ...c, request_id: "two" });
-  now += 900001;
-  assert.throws(() => s.approve("a", "", p2.approval_id, true), /expired/);
-  assert.equal(s.list().items.length, 0);
+test("lost create response reconciles without duplicate", async (t) => {
+  const { s, f } = setup(t);
+  const p = s.request("a", "c", change);
+  f.failNext();
+  await assert.rejects(s.approve("a", "c", p.approval_id, true));
+  assert.equal(f.writes, 1);
+  await assert.rejects(s.approve("a", "c", p.approval_id, true));
+  const q = s.request("a", "c", { ...change, request_id: "other" });
+  await assert.rejects(s.approve("a", "c", q.approval_id, true), /Unresolved/);
+  const r = await s.reconcile("a", "c", p.approval_id);
+  assert.equal(r.saved, true);
+  assert.equal(f.writes, 1);
+  assert.equal(s.request("a", "c", change).replayed, true);
+});
+test("rejects stale, expired, denied deck and reused request payload", async (t) => {
+  const { s, f, expire } = setup(t);
+  assert.throws(() => s.request("a", "c", { ...change, deck: "Private" }));
+  const p = s.request("a", "c", change);
+  assert.throws(() => s.request("a", "c", { ...change, back: "different" }));
+  const n = (await s.approve("a", "c", p.approval_id, true)).note;
+  const q = s.request("a", "c", {
+    ...change,
+    request_id: "edit",
+    action: "update",
+    id: n.id,
+    expected_revision: "f".repeat(64),
+  });
+  await assert.rejects(s.approve("a", "c", q.approval_id, true), /Revision/);
+  assert.equal(f.writes, 1);
+  const e = s.request("a", "c", { ...change, request_id: "expired" });
+  expire();
+  await assert.rejects(s.approve("a", "c", e.approval_id, true), /expired/);
+});
+test("read-only configuration and sync opt-in enforced", async (t) => {
+  const { s, f } = setup(t, false);
+  assert.throws(() => s.request("a", "c", change));
+  await assert.rejects(f.anki.sync(), /disabled/);
+});
+test("Unicode pages stay bounded; protected content cannot be read", async (t) => {
+  const { s, f } = setup(t);
+  for (let i = 0; i < 5; i++) {
+    const p = s.request("a", "c", {
+      ...change,
+      request_id: "n" + i,
+      front: "😀".repeat(2000) + i,
+    });
+    await s.approve("a", "c", p.approval_id, true);
+  }
+  const page = await f.anki.list("MCP Test", 1, 2);
+  assert.equal(page.notes.length, 2);
+  assert.ok(page.next_cursor);
+  assert.ok(Buffer.byteLength(JSON.stringify(page)) < 128000);
+  const page2 = await f.anki.list("MCP Test", page.next_cursor, 2);
+  assert.ok(page2.notes[0].id > page.next_cursor);
+  const n = [...f.notes.values()][0];
+  n.modelName = "Private";
+  await assert.rejects(f.anki.read(n.noteId), /Managed/);
 });
 
-test("Large Unicode values paginate within the response byte budget without dropping items", async (t) => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mcp-pages-"));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  const s = new Store(dir, true);
-  t.after(() => s.close());
-  for (let i = 0; i < 5; i++) {
-    const p = s.request("a", "", {
-      request_id: String(i),
-      key: "item" + i,
-      action: "put",
-      value: "語".repeat(16000),
-      expected_revision: null,
-    });
-    s.approve("a", "", p.approval_id, true);
-  }
-  let after = "",
-    keys = [];
-  do {
-    const page = s.list(after, 50);
-    assert.ok(Buffer.byteLength(JSON.stringify(page)) < 131072);
-    keys.push(...page.items.map((i) => i.key));
-    after = page.next_cursor;
-  } while (after);
-  assert.deepEqual(keys, ["item0", "item1", "item2", "item3", "item4"]);
+test("receipts persist across database reopen; post-write sync failure keeps saved result", async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "anki-restart-"));
+  const f = fixture();
+  f.anki.config.allow_sync = true;
+  f.anki.config.sync_after_write = true;
+  let syncCalls = 0;
+  const api = f.anki.api;
+  f.anki.api = async (action, p) => {
+    if (action === "sync") {
+      if (++syncCalls === 2) throw Error("network timeout");
+      return null;
+    }
+    return api(action, p);
+  };
+  let s = new Store(dir, true, f.anki);
+  t.after(() => {
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const p = s.request("a", "c", change);
+  const r = await s.approve("a", "c", p.approval_id, true);
+  assert.equal(r.saved, true);
+  assert.equal(r.sync.status, "failed_or_unknown");
+  s.close();
+  s = new Store(dir, true, f.anki);
+  const replay = await s.approve("a", "c", p.approval_id, true);
+  assert.equal(replay.note.id, r.note.id);
+  assert.equal(replay.replayed, true);
+  assert.equal(f.writes, 1);
+  assert.equal(syncCalls, 2);
 });

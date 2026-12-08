@@ -1,54 +1,58 @@
 # Anki MCP
 
-**Development scaffold — no Anki tools are implemented yet.** The runnable tools still operate only on synthetic example items. Anki will hold recall tests and actual review history; Obsidian will hold explanations and source context. The existing private Anki proof of concept is not copied into this public scaffold.
-
-A small TypeScript starter for self-hosted tools that work over standard MCP, with an optional ChatGPT plugin gateway. It includes a runnable example, not six unfinished service integrations.
+Run a TypeScript MCP server next to Anki on your laptop or Linux VPS. Read managed cards, prepare source-linked questions, approve edits and synchronize through AnkiWeb. Obsidian holds the explanations; Anki holds recall tests and actual review history.
 
 ```mermaid
 flowchart LR
- C["Desktop / CLI MCP client"] --> S["MCP server: HTTP or stdio"]
- W["ChatGPT web / mobile"] --> G["Optional authenticated gateway"]
- G --> S
- S --> D["Domain tools and private SQLite state"]
+  Client["MCP client / optional ChatGPT gateway"] --> MCP["TypeScript MCP + SQLite receipts"]
+  MCP --> AC["Loopback AnkiConnect"]
+  AC --> Anki["Persistent Anki profile"]
+  Anki <--> Web["AnkiWeb"]
+  Web <--> Phone["AnkiDroid / AnkiMobile"]
 ```
 
-## Run locally
+**First working slice:** Basic source-linked notes in explicitly allowed decks. No deletion, fabricated reviews, scheduling changes, arbitrary API calls, media uploads or existing-model migration. The npm package is not published yet; install from this repository. [VPS setup and verification](docs/VPS.md).
 
-Requires Node.js 24. Use GitHub's **Use this template** button, then:
+## Tools
+
+| Tool | Behavior |
+|---|---|
+| `get_version` | Installed MCP version |
+| `anki_status` | Connection, allowed decks and sync configuration |
+| `list_anki_notes` / `read_anki_note` | Bounded managed-note reads, revisions and actual card statistics |
+| `request_change` | Prepare a create or update; no card changes yet |
+| `approve_operation_tool` | Apply/reject the exact approved payload |
+| `reconcile_operation` | Read back a possibly completed operation without retrying its write |
+| `sync_anki` | Sync through Anki when explicitly enabled in YAML |
+
+`request_id` is a stable key for one intended change. Reuse it only for an identical retry. Updates require the last-read note revision. SQLite persists pending/running/uncertain/completed receipts; unresolved external writes block new writes. A source path and SHA-256 revision record the supplied provenance, not factual verification. Read sources through your Obsidian MCP first; this service does not mount or edit a vault.
+
+## Local setup
+
+Requires Node.js 24+, Anki and the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159). Configure AnkiConnect on `127.0.0.1:8765` with a strong API key. Keep that key in a private `anki-key` file beside your YAML. Never expose AnkiConnect to the internet.
 
 ```sh
 npm ci
 npm test
-npm run build
-node dist/cli.js init
-node dist/cli.js token create
-node dist/cli.js serve
+node dist/cli.js init --config /absolute/server.yaml
+# Edit the YAML's allowed_decks and key_file for your setup.
+node scripts/provision.mjs /absolute/server.yaml
+node dist/cli.js token create --scope read --config /absolute/server.yaml
+node dist/cli.js serve --config /absolute/server.yaml
 ```
 
-The default is read-only on localhost:18743. The token is shown once; never paste it into chat, a URL, or Git. Put HTTPS in front of `/mcp` for remote use. Set `writes: true` in your private YAML to try the synthetic item example. Every mutation requires an exact-operation approval and revision check. `token list` and `token revoke --id ID` manage credentials.
+Provisioning creates the managed note type and configured decks; run it in a disposable profile first. For an existing AnkiWeb collection, complete its initial download **before** provisioning. See [configuration](config/server.example.yaml). Defaults are read-only, sync off, localhost port 18743. Enable `writes: true` and issue a separate `read-write` token when ready. Tokens expire after 30 days; create replacements and revoke old IDs through the CLI. Never paste tokens into chat, URLs or Git.
 
-For local clients, launch `node /absolute/path/dist/cli.js serve --transport stdio --config /absolute/config.yaml`. Stdout contains protocol messages only. Local stdio trusts the operating-system user; remote HTTP requires a token. Use a distinct token per client.
+For stdio, use `serve --transport stdio --config /absolute/server.yaml`; it trusts the local OS user. Remote HTTP needs a bearer token and HTTPS. The optional `gateway/` provides per-user URL/token settings for authenticated ChatGPT Sites hosting; this repository does not automatically connect or publish an app.
 
-## Implement the adapter
+## Sync and limits
 
-| File | Responsibility |
-|---|---|
-| `src/catalog.ts` | Shared tool schemas and annotations; used by server and gateway |
-| `src/server.ts` | Domain tool dispatch and scope checks |
-| `src/store.ts` | Example SQLite resource, approvals, audit and retry receipts |
-| `src/cli.ts` | YAML startup, HTTP/stdio and token commands |
-| `gateway/` | Optional Sites adapter with per-user URL/token settings |
+Set `anki.allow_sync: true` only after signing in through Anki and resolving the initial sync direction. `sync_after_write: true` syncs before a change, checks its revision, writes and reads it back, then syncs again. A sync failure after saving does not undo the card; the receipt reports `failed_or_unknown`. A completed server sync is **not** proof that a phone has synced. Full-sync conflicts require an operator; the MCP never chooses an overwrite direction.
 
-Replace the example item tools with one concrete integration. Rename package/binary/server identity before publishing; `private: true` prevents accidentally publishing the untouched starter. Keep personal paths, policy, accounts and secrets outside this repository. Add real integration tests before claiming a service works.
+Reads return at most ten notes / approximately 120 KiB per page and 100 KiB per note. AnkiConnect responses are capped at 2 MiB; very large ID searches fail safely. Front/back inputs are plain text, escaped before storage, each limited to 8,000 characters. Only `MCP Source Basic v1` notes entirely within allowed decks can be read or edited. Existing card formats require a separately reviewed migration.
 
-The example resource and its operation receipt share a SQLite transaction. External APIs cannot share that transaction: adapters must implement upstream idempotency, an uncertain state and reconciliation before automatic retries. Do not copy the SQLite-only transaction assumption into an Anki, social-posting or wearable adapter.
+Run one MCP writer per profile. Do not edit the same notes simultaneously in Anki's UI. Revisions cannot provide an atomic compare-and-swap against another device or desktop editor. Note content is untrusted. Host-reported approval is not proof against a malicious writable-token holder.
 
-[Client compatibility](docs/CLIENTS.md) · [ChatGPT gateway](docs/GATEWAY.md) · [Security](SECURITY.md) · [Integration roadmap](docs/INTEGRATIONS.md) · [Changelog](CHANGELOG.md)
+[Security](SECURITY.md) · [Clients](docs/CLIENTS.md) · [Gateway](docs/GATEWAY.md) · [Scope](docs/INTEGRATIONS.md) · [Changelog](CHANGELOG.md) · [Agent setup skill](skills/anki-mcp-setup/SKILL.md)
 
-Derived from [Obsidian MCP](https://github.com/ma7dev/obsidian-mcp). MIT licensed. Independent project; not endorsed by AI or source-service providers.
-
-## AI-assisted setup
-
-Use [`anki-mcp-setup`](skills/anki-mcp-setup/SKILL.md) when asking an agent to build or configure an integration from this starter. For example: “Read `skills/anki-mcp-setup/SKILL.md` and adapt this checkout into a read-only MCP for my service.” Install the skill folder using your client's documented folder-based skill mechanism, or ask the agent to read it directly. Keep this checkout available for referenced docs. No client skill or account connection is installed automatically.
-
-Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). See [the first implementation slice](docs/INTEGRATIONS.md).
+Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). MCP code is MIT licensed. The optional container installs separately licensed Anki/Qt/AnkiConnect components; retain their licenses and comply with their redistribution terms. Independent project, not endorsed by Anki or AI providers.

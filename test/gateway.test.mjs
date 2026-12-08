@@ -168,13 +168,13 @@ test("Native permissions use destructive annotations without a custom panel", as
   );
   const { tools } = (await response.json()).result;
   assert.ok(!tools.some((t) => t.name === "resolve_change_tool"));
-  for (const name of ["request_change", "approve_operation_tool"]) {
+  for (const name of ["approve_operation_tool", "sync_anki"]) {
     const tool = tools.find((t) => t.name === name);
     assert.equal(tool.annotations.destructiveHint, true);
     assert.equal(tool._meta, undefined);
   }
   assert.equal(
-    tools.find((t) => t.name === "list_items").annotations.destructiveHint,
+    tools.find((t) => t.name === "list_anki_notes").annotations.destructiveHint,
     false,
   );
 });
@@ -196,7 +196,7 @@ test("Gateway exposes legacy JSON text results as structured data without changi
           result: { content: [{ type: "text", text: JSON.stringify(note) }] },
         });
   const result = await call(
-    "list_items",
+    "list_anki_notes",
     { path: note.path },
     "owner",
     fetcher,

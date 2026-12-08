@@ -1,0 +1,42 @@
+# Run from the repository root: docker compose -f deploy/compose.yaml ...
+# Create ../.state/anki/{profile,mcp,config}, owned by UID 1000, first.
+name: anki-mcp
+services:
+  anki:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.anki
+    init: true
+    restart: unless-stopped
+    mem_limit: 650m
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:18743:18743"]
+    volumes:
+      - ../.state/anki/profile:/data
+      - ../.state/anki/config/anki-key:/run/secrets/anki-key:ro
+    healthcheck:
+      test: [CMD, python, /opt/healthcheck.py]
+      start_period: 60s
+      interval: 30s
+      timeout: 8s
+      retries: 3
+  mcp:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.mcp
+    network_mode: service:anki
+    depends_on:
+      anki:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 200m
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    volumes:
+      - ../.state/anki/mcp:/state
+      - ../.state/anki/config:/config:ro

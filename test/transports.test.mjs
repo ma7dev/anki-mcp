@@ -1,3 +1,4 @@
+import { serveFake, change } from "./fake-anki.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -17,10 +18,13 @@ for (const mode of ["stdio", "http"])
     await new Promise((r) => probe.listen(0, "127.0.0.1", r));
     const port = probe.address().port;
     await new Promise((r) => probe.close(r));
+    const upstream = await serveFake();
+    t.after(() => new Promise((r) => upstream.server.close(r)));
+    await fs.writeFile(path.join(dir, "anki-key"), "x".repeat(32));
     const config = path.join(dir, "config.yaml");
     await fs.writeFile(
       config,
-      `version: 1\nstate: ${dir}/state\nwrites: true\nport: ${port}\n`,
+      `version: 1\nstate: ${dir}/state\nwrites: true\nport: ${port}\nanki:\n  url: ${upstream.url}\n  key_file: anki-key\n  allowed_decks: [MCP Test]\n`,
     );
     let transport, child, tokenStore, issued;
     if (mode === "stdio")
@@ -78,22 +82,14 @@ for (const mode of ["stdio", "http"])
       tokenStore?.db.close();
     });
     await client.connect(transport);
-    assert.equal((await client.listTools()).tools.length, 4);
+    assert.equal((await client.listTools()).tools.length, 8);
     const call = async (name, args = {}) =>
       await client.callTool({ name, arguments: args });
     assert.equal(
-      (await call("get_health_tool")).structuredContent.status,
+      (await call("anki_status")).structuredContent.status,
       "healthy",
     );
-    const pending = (
-      await call("request_change", {
-        request_id: "one",
-        key: "test",
-        action: "put",
-        value: "fixture",
-        expected_revision: null,
-      })
-    ).structuredContent;
+    const pending = (await call("request_change", change)).structuredContent;
     assert.equal(pending.saved, false);
     assert.equal(
       (
@@ -105,11 +101,39 @@ for (const mode of ["stdio", "http"])
       true,
     );
     assert.equal(
-      (await call("list_items")).structuredContent.items[0].value,
-      "fixture",
+      (await call("list_anki_notes", { deck: "MCP Test" })).structuredContent
+        .notes[0].fields.Back,
+      change.back,
     );
     if (tokenStore) {
+      const readOnly = tokenStore.issue("read-only", "read", 1);
+      const reader = new Client({ name: "read-only-test", version: "1" });
+      await reader.connect(
+        new StreamableHTTPClientTransport(
+          new URL(`http://127.0.0.1:${port}/mcp`),
+          {
+            requestInit: {
+              headers: { Authorization: `Bearer ${readOnly.token}` },
+            },
+          },
+        ),
+      );
+      assert.equal(
+        (
+          await reader.callTool({
+            name: "request_change",
+            arguments: { ...change, request_id: "forbidden" },
+          })
+        ).isError,
+        true,
+      );
+      assert.equal(
+        (await reader.callTool({ name: "anki_status", arguments: {} }))
+          .structuredContent.status,
+        "healthy",
+      );
+      await reader.close();
       tokenStore.revoke(issued.id);
-      await assert.rejects(call("list_items"));
+      await assert.rejects(call("anki_status"));
     }
   });
