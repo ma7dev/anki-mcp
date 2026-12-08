@@ -257,6 +257,7 @@ export async function handle(
       });
     }
     if (name === "settings.update") {
+      console.info("anki_settings_update_received");
       if (
         !args.set ||
         typeof args.set !== "object" ||
@@ -267,6 +268,8 @@ export async function handle(
         )
       )
         throw Error("Only connection settings can be changed.");
+      if (typeof args.set.server_url === "string") args.set.server_url = args.set.server_url.trim();
+      if (typeof args.set.server_token === "string") args.set.server_token = args.set.server_token.trim();
       const previous = await connection(env, user);
       const endpoint = Object.hasOwn(args.set, "server_url")
         ? args.set.server_url === ""
@@ -301,6 +304,7 @@ export async function handle(
       )
         .bind(user, endpoint, cipher ?? "")
         .run();
+      console.info("anki_settings_update_saved");
       const values = { server_url: endpoint, server_token: "" };
       return respond({
         content: [{ type: "text", text: JSON.stringify({ values }) }],
@@ -447,6 +451,7 @@ export async function handle(
       ].includes(error.message)
         ? error.message
         : "Connection could not be completed. Check server setup; read back before retrying a write.";
+    if (name === "settings.update") console.warn("anki_settings_update_rejected", safe);
     return respond(text(safe, true));
   }
 }

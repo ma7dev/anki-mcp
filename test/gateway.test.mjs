@@ -250,3 +250,11 @@ test("Service paths are accepted and switching paths clears the saved token", as
   await call("settings.update", {set:{server_url:"https://tools.example.com/obsidian"}});
   assert.equal(rows.get("owner").token_cipher, "");
 });
+
+test("Pasted whitespace is trimmed without exposing the token", async () => {
+  const {call, rows} = fixture();
+  const result = await call("settings.update", {set:{server_url:" https://tools.example.com/anki\n",server_token:" "+token+"\n"}});
+  assert.equal(result.isError, undefined);
+  assert.equal(rows.get("owner").server_url,"https://tools.example.com/anki");
+  assert.ok(!JSON.stringify(result).includes(token));
+});
