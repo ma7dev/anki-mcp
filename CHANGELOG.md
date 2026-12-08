@@ -39,3 +39,5 @@
 - Added caller-evidence source revision comparisons without mounting private vaults.
 - Preserved pre-edit snapshots in SQLite schema 2; exposed owner/chat-bound reads and receipt recovery IDs.
 - Added regression and real HTTP/stdio checks; existing external-write reconciliation remains intact.
+
+- Gateway accepts portable HTTPS service paths; changing paths clears the destination-bound token.
