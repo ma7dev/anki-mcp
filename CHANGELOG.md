@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Create the Anki development project from mcp-template; customize identity, setup skill and integration scope. Source-service tools are not implemented yet.
+
 - Add a portable setup skill for agents adapting and deploying the MCP starter.
 
 ## 2026.12.8 — 2026-12-08

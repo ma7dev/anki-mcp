@@ -1,4 +1,6 @@
-# MCP template
+# Anki MCP
+
+**Development scaffold — no Anki tools are implemented yet.** The runnable tools still operate only on synthetic example items. Anki will hold recall tests and actual review history; Obsidian will hold explanations and source context. The existing private Anki proof of concept is not copied into this public scaffold.
 
 A small TypeScript starter for self-hosted tools that work over standard MCP, with an optional ChatGPT plugin gateway. It includes a runnable example, not six unfinished service integrations.
 
@@ -23,11 +25,11 @@ node dist/cli.js token create
 node dist/cli.js serve
 ```
 
-The default is read-only on localhost:18742. The token is shown once; never paste it into chat, a URL, or Git. Put HTTPS in front of `/mcp` for remote use. Set `writes: true` in your private YAML to try the synthetic item example. Every mutation requires an exact-operation approval and revision check. `token list` and `token revoke --id ID` manage credentials.
+The default is read-only on localhost:18743. The token is shown once; never paste it into chat, a URL, or Git. Put HTTPS in front of `/mcp` for remote use. Set `writes: true` in your private YAML to try the synthetic item example. Every mutation requires an exact-operation approval and revision check. `token list` and `token revoke --id ID` manage credentials.
 
 For local clients, launch `node /absolute/path/dist/cli.js serve --transport stdio --config /absolute/config.yaml`. Stdout contains protocol messages only. Local stdio trusts the operating-system user; remote HTTP requires a token. Use a distinct token per client.
 
-## Adapt it
+## Implement the adapter
 
 | File | Responsibility |
 |---|---|
@@ -47,4 +49,6 @@ Derived from [Obsidian MCP](https://github.com/ma7dev/obsidian-mcp). MIT license
 
 ## AI-assisted setup
 
-Use [`mcp-template-setup`](skills/mcp-template-setup/SKILL.md) when asking an agent to build or configure an integration from this starter. For example: “Read `skills/mcp-template-setup/SKILL.md` and adapt this checkout into a read-only MCP for my service.” Install the skill folder using your client's documented folder-based skill mechanism, or ask the agent to read it directly. Keep this checkout available for referenced docs. No client skill or account connection is installed automatically.
+Use [`anki-mcp-setup`](skills/anki-mcp-setup/SKILL.md) when asking an agent to build or configure an integration from this starter. For example: “Read `skills/anki-mcp-setup/SKILL.md` and adapt this checkout into a read-only MCP for my service.” Install the skill folder using your client's documented folder-based skill mechanism, or ask the agent to read it directly. Keep this checkout available for referenced docs. No client skill or account connection is installed automatically.
+
+Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). See [the first implementation slice](docs/INTEGRATIONS.md).

@@ -1,9 +1,9 @@
 ---
-name: mcp-template-setup
-description: Create and set up a portable TypeScript MCP integration from this template, including HTTP/stdio, YAML, scoped tokens and an optional ChatGPT gateway. Use when starting or adapting an MCP project; not for invoking an existing service or claiming an unbuilt connector works.
+name: anki-mcp-setup
+description: Set up and develop the Anki MCP adapter with HTTP/stdio and optional ChatGPT access. Use for this project’s integration work; do not assume its planned service tools already exist.
 ---
 
-# MCP template setup
+# Anki MCP setup
 
 Build one working integration from the starter, with independently testable domain tools and optional client adapters. Follow the user's requested scope and existing authorization. Installing this skill does not authorize account access, purchases, publication or additional services.
 
@@ -50,3 +50,7 @@ For ChatGPT, read `docs/GATEWAY.md` and use authenticated Sites dispatch with pr
 Before a real-account test, confirm the exact credential scope and requested action. Prefer a bounded read or clearly disposable object. Preserve existing services during migrations and keep private configuration/data out of the public repository. Do not enable backups, background ingestion or automatic publishing merely because the template documents them.
 
 Finish with the repository and entry command, implemented tools, configuration/secret locations without values, test evidence and deployment status. Separate protocol compatibility from signed-in client testing and future adapters from working integrations.
+
+## This integration
+
+Read `docs/INTEGRATIONS.md` before changing tools. Anki will hold recall tests and actual review history; Obsidian will hold explanations and source context. The existing private Anki proof of concept is not copied into this public scaffold. Start with its bounded read-only slice and synthetic fixtures. Keep account data, credentials and local runtime state out of this public repository.

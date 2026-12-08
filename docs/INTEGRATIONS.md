@@ -1,16 +1,17 @@
-# Integration roadmap
+# Anki implementation plan
 
-Build one useful adapter at a time. Obsidian is the knowledge/context store; source services retain their own authoritative data. Every imported record needs a source ID or URL, capture time, content hash and an idempotency key. Saving a source does not mean the user read or mastered it.
+Obsidian stores the knowledge and explanations. Anki stores questions, answers and actual review evidence. This repository currently runs only the template's synthetic item example.
 
-| Adapter | Useful first slice | Required access / unresolved boundary |
+| Stage | Deliverable | Acceptance |
 |---|---|---|
-| Anki | Source-linked card creation, edits, review counts and gap analysis from selected Obsidian notes | Reuse the existing AnkiConnect bridge; desktop/headless runtime and Sync must be separately verified. Anki holds tests; the vault holds explanations. Reviews must record actual user answers, never invented performance. |
-| Garmin | Read activity and wellness summaries with timestamps and metric provenance | Verify eligibility and scope of Garmin's Personal API for the owner's account; otherwise use supported exports. No health data goes into a public vault layer. |
-| Calo | Read delivered meals and nutrition summaries | Confirm the exact meal-service app and supported data access. No verified public API is claimed. Do not confuse similarly named calorie apps. |
-| Kindle | Link reading context, highlights, locations and vocabulary to book/source notes | Verify access for the actual device and Send-to-Kindle documents. Online notebook availability does not establish access to every personal document. Full books and DRM access are not implied. |
-| X | Import bookmarks with provenance; prepare tweet drafts | Use approved user-context API access where available. Publishing is a separate explicit action; preparing a draft never publishes it. |
-| YouTube | Import selected watch-history records, retrieve available source material, draft distilled notes | Watch history is not exposed through the ordinary Data API; supported account exports or a separately authorized capture path are needed. Watched is not learned; mark processed only after a verified vault write. |
+| First slice | Read-only AnkiConnect status, allowed decks and bounded managed-note lookup | Mock fixtures plus an opt-in separate Anki test profile; failures never expose keys |
+| Source-linked cards | Read selected Obsidian sources, draft/create/update cards with stable source IDs and revisions | Approval, duplicate reconciliation and unchanged card IDs/scheduling on content updates |
+| Review and analysis | Actual answers, review counts and observed gaps | Never fabricate reviews or equate repetition counts with mastery |
+| Deletion | Explicitly approved deletion with verified recovery strategy | No bulk/permanent deletion until recovery and approval tests exist |
+| Always-on runtime | Server-hosted Anki runtime and synchronized collection | Independently verify AnkiWeb/AnkiDroid round trip; API success is not device delivery |
 
-These adapters are plans, not implemented tools. First implement read-only discovery and a bounded sample import. Add mutations only with approval, upstream idempotency, retry classification, conflict handling and recovery tests. Keep one integration's credentials and failures isolated from the others. Do not make purchases, scrape authenticated accounts or schedule ingestion as part of installing this template.
+Reuse reviewed adapter logic from existing work where available, but do not import private configuration, source notes, cards, account details or runtime state. Do not publish an existing private proof of concept wholesale. Keep AnkiConnect loopback-only; its key is separate from the MCP client token. Never edit or Git-merge Anki's collection SQLite directly.
 
-Sources: [Garmin developer FAQ](https://developer.garmin.com/gc-developer-program/enterprise/program-faq/), [X bookmarks](https://docs.x.com/x-api/posts/bookmarks/introduction), [YouTube Data API revision history](https://developers.google.com/youtube/data/revision_history), [AnkiConnect](https://git.sr.ht/~foosoft/anki-connect).
+External Anki operations cannot commit atomically with this server's SQLite receipts. Implement durable pending/running/uncertain states and read-back reconciliation before writes. Do not automatically retry timeouts after a possible successful card creation. Preserve note/card identity and scheduling on updates. A source revision proves provenance, not factual correctness.
+
+The domain adapter should replace `list_items` and the example mutation tools, with schemas shared through `src/catalog.ts`. No source credentials, real collection mutation, sync or deployment is performed by cloning this repo.

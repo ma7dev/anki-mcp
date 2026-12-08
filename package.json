@@ -1,5 +1,5 @@
 {
-  "name": "mcp-template",
+  "name": "@ma7dev/anki-mcp",
   "version": "2026.12.8",
   "private": true,
   "type": "module",
@@ -25,16 +25,16 @@
     "prettier": "3.10.2",
     "typescript": "5.9.3"
   },
-  "description": "Portable TypeScript MCP starter with an optional ChatGPT gateway",
+  "description": "Anki MCP development scaffold",
   "license": "MIT",
   "overrides": {
     "esbuild": "$esbuild"
   },
   "bin": {
-    "example-mcp": "dist/cli.js"
+    "anki-mcp": "dist/cli.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ma7dev/mcp-template.git"
+    "url": "git+https://github.com/ma7dev/anki-mcp.git"
   }
 }

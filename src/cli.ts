@@ -17,7 +17,7 @@ const schema = z
     version: z.literal(1),
     state: z.string().min(1),
     host: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
-    port: z.number().int().min(1).max(65535).default(18742),
+    port: z.number().int().min(1).max(65535).default(18743),
     writes: z.boolean().default(false),
   })
   .strict();
@@ -36,7 +36,7 @@ async function main() {
     file = path.resolve(v.config ?? "config.yaml");
   if (v.help || !command) {
     console.log(
-      "example-mcp init | serve [--transport http|stdio] | token create [--scope read|read-write] | token list | token revoke --id ID\nUse --config /absolute/config.yaml on every command.",
+      "anki-mcp init | serve [--transport http|stdio] | token create [--scope read|read-write] | token list | token revoke --id ID\nUse --config /absolute/config.yaml on every command.",
     );
     return;
   }
@@ -47,7 +47,7 @@ async function main() {
         version: 1,
         state: ".state",
         host: "127.0.0.1",
-        port: 18742,
+        port: 18743,
         writes: false,
       }),
       { flag: "wx", mode: 0o600 },
