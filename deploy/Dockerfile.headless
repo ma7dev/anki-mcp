@@ -1,0 +1,10 @@
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+COPY deploy/headless-requirements.lock /opt/requirements.lock
+RUN pip install --no-cache-dir -r /opt/requirements.lock
+RUN useradd --uid 1000 --create-home anki
+COPY runtime/headless.py /opt/headless.py
+COPY deploy/healthcheck.py /opt/healthcheck.py
+USER 1000:1000
+ENV HOME=/data PYTHONUNBUFFERED=1
+ENTRYPOINT ["python", "/opt/headless.py"]
+CMD ["serve"]

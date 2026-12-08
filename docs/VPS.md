@@ -1,10 +1,18 @@
-# Run Anki on a VPS
+# Headless Anki on a VPS
 
-A VPS can run Anki continuously with a virtual display. The MCP code is TypeScript; Python/Qt belong to the actual Anki application. AnkiWeb remains the sync service. This is not a replacement Anki sync server.
+The server uses the official [`anki` core library](https://pypi.org/project/anki/), which wraps Anki's Rust backend. There is **no Anki Desktop, Qt, Xvfb, VNC or browser UI**. The MCP, authorization and receipts remain TypeScript; a small Python bridge calls Anki's own collection and sync APIs. AnkiWeb remains the external synchronization service used by your phone.
+
+```mermaid
+flowchart LR
+  Client["MCP client"] --> MCP["TypeScript + SQLite receipts"]
+  MCP --> Core["Private headless bridge + official Anki core"]
+  Core <--> Web["AnkiWeb"]
+  Web <--> Phone["AnkiDroid / AnkiMobile"]
+```
 
 ## Prepare
 
-Use a Linux amd64 host with Docker Compose. This slice was tested with Anki 26.5 and AnkiConnect commit `1f872f9ea7149dc29b362971b4e22dc67a22e41a`. Dependencies are recorded in `deploy/requirements.lock`; pin/update them deliberately and rerun acceptance tests. Runtime/container packages need ongoing security updates.
+Requires Linux amd64 and Docker Compose. Anki 26.5 and its core dependencies are pinned in `deploy/headless-requirements.lock`; update deliberately and rerun the integration tests. The bridge uses version-specific core APIs, including the full-sync backend API. Treat this as a maintained integration, not a stable public Anki REST API.
 
 ```sh
 mkdir -p .state/anki/{profile,mcp,config}
@@ -12,61 +20,70 @@ chmod 700 .state/anki .state/anki/{profile,mcp,config}
 openssl rand -hex 32 > .state/anki/config/anki-key
 chmod 600 .state/anki/config/anki-key
 cp config/server.example.yaml .state/anki/config/server.yaml
-# In that YAML: state: /state, host: 0.0.0.0, key_file: /config/anki-key.
-# Keep writes and synchronization off until initial account setup is verified.
+# YAML: state: /state, host: 0.0.0.0, anki.key_file: /config/anki-key.
+# Keep writes and synchronization disabled until account setup is checked.
 sudo chown -R 1000:1000 .state/anki
 docker compose -f deploy/compose.yaml build
-docker compose -f deploy/compose.yaml up -d
 ```
 
-The MCP shares Anki's network namespace; AnkiConnect stays on loopback. Only MCP port 18743 is published to the **host's loopback**. Put an authenticated HTTPS reverse proxy in front of `/mcp` for remote clients. Both services run as UID 1000 with capabilities dropped and resource limits. The Chromium sandbox is disabled inside this constrained container for compatibility: do not install untrusted add-ons or open untrusted active card templates in it.
+The core's authenticated bridge listens only on container loopback 8765. MCP shares its network namespace and publishes only host-loopback 18743. Use an authenticated HTTPS reverse proxy for remote MCP access. Both containers are non-root, have read-only root filesystems, dropped capabilities and bounded resources. Their persistent data lives in mounted directories.
 
-## Connect an existing AnkiWeb collection
+## Sign in once, without a desktop
 
-1. Sync the device containing the authoritative cards to AnkiWeb. Preserve a complete collection export, including scheduling and media, before any first-sync overwrite decision.
-2. Start a **fresh separate production profile**; never sign the synthetic test profile into your real account. Do not copy or merge collection SQLite files while Anki runs.
-3. Temporarily enable the operator desktop:
+First sync the authoritative device to AnkiWeb. Keep a complete export of its collection, scheduling and media. Use a fresh server data directory; never sign a synthetic test collection into your real account.
 
-   ```sh
-   docker compose -f deploy/compose.yaml -f deploy/admin.yaml up -d --force-recreate
-   ssh -N -L 16080:127.0.0.1:16080 user@your-server
-   ```
+```sh
+# Stop both writers before running any offline account command.
+docker compose -f deploy/compose.yaml stop mcp anki
+docker compose -f deploy/compose.yaml run --rm --no-deps anki login
+```
 
-   Open `http://127.0.0.1:16080/vnc.html` on the operator laptop and connect. The desktop is protected by SSH and loopback binding, not a public login page. Never bind port 16080 or VNC port 5900 publicly.
-4. In Anki click **Sync**, sign in, and choose **Download from AnkiWeb** when AnkiWeb is authoritative. A download overwrites only this fresh server collection. If the two sides contain unique data, stop and reconcile instead. Wait for collection and media sync to complete. Never send your password to an MCP tool.
-5. Set the exact allowed decks in YAML, then provision the source-linked model:
+Enter the email and password in the terminal. The password is hidden and never stored. The resulting sync key is stored in `sync-auth.json`, mode 0600, within the private data directory. Do not enter credentials in chat, CLI arguments, environment variables or MCP requests.
 
-   ```sh
-   docker compose -f deploy/compose.yaml exec mcp node scripts/provision.mjs /config/server.yaml
-   ```
+When AnkiWeb contains the authoritative cards, initialize the empty server collection:
 
-   A model/schema change can require another full sync. Resolve it explicitly while the console is available, after checking the collection is complete. Then enable writes/sync in YAML as appropriate, issue a client token and restart MCP.
-6. Disable the console:
+```sh
+docker compose -f deploy/compose.yaml run --rm --no-deps anki download --confirm-full-sync
+```
 
-   ```sh
-   docker compose -f deploy/compose.yaml up -d --force-recreate
-   ```
+This downloads AnkiWeb; it never uploads an empty local collection. The command refuses to overwrite a nonempty local collection. Check the downloaded collection before enabling changes.
 
-   Close the temporary SSH tunnel. Verify unauthorized requests return 401, authenticated reads work, and ports 8765/5900/6080 are not exposed publicly.
+```sh
+docker compose -f deploy/compose.yaml up -d
+# After setting exact allowed decks in private YAML:
+docker compose -f deploy/compose.yaml exec mcp node scripts/provision.mjs /config/server.yaml
+```
 
-## Acceptance
+Provisioning creates the managed model/decks. Set `writes: true`, `anki.allow_sync: true` and optionally `sync_after_write: true` when ready, then restart MCP. Issue the MCP token separately using its CLI. A model/schema change may require a full sync. Normal MCP sync refuses to choose an overwrite direction. An operator may deliberately run `upload --confirm-full-sync` with both services stopped, **only after verifying that the server collection is complete and authoritative**. It replaces the cloud collection; never run it merely to dismiss an error.
 
-| Check | Required evidence |
+## Verify
+
+| Check | Evidence |
 |---|---|
-| Save | Approved synthetic create and update read back from real Anki |
-| Retry | Same request ID returns original note, not a duplicate |
-| Scheduling | Card IDs, reps, lapses and interval remain unchanged by edits |
-| Persistence | Restart Anki and MCP, read the same note and receipt |
-| Sync | Server sync completes; then phone sync shows the exact marker |
-| Return trip | Edit the marker on the phone, sync phone then server, read the changed field |
-| Reviews | Only inspect actual user reviews; never simulate answers in the real collection |
+| Headless runtime | No `aqt`/PyQt packages or desktop processes |
+| Card operations | Approved create/update followed by read-back |
+| Retry | Same request ID returns original receipt and note |
+| Persistence | Restart core and MCP; recover same card and receipt |
+| Scheduling | Content edits preserve card IDs and review statistics |
+| Sync mechanics | Two disposable collections exchange edits/media through an isolated local Anki sync service |
+| Real delivery | Server sync, phone sync, exact test marker visible on phone |
+| Return trip | Edit on phone, sync phone then server, read back that edit |
 
-`npm test` uses mocks plus real MCP HTTP/stdio clients. `scripts/smoke-live.mjs` tests real Anki only when `ANKI_SYNTHETIC_TEST=yes`, `ANKI_MCP_TOKEN_FILE` points to a private token file, and the isolated profile has a provisioned `MCP Test` deck. It leaves one synthetic note for inspection. Do not run it against your real account.
+`npm test` covers TypeScript/MCP behavior. The core tests use the real library:
 
-On 2026-12-08, the isolated VPS test passed create/read/list/update, duplicate replay, stale-edit rejection, scheduling preservation and restart persistence. AnkiWeb and phone delivery were not yet verified; account setup is a separate acceptance step.
+```sh
+docker build -f deploy/Dockerfile.headless -t anki-headless:test .
+docker run --rm -v "$PWD:/work:ro" --entrypoint python anki-headless:test /work/test/headless_test.py
+```
 
-## Recovery and moving servers
+CI also runs `test/headless_sync.py` against a temporary local sync server with a synthetic account. It verifies full upload/download, media, incremental A→B→A edits and stable card IDs. This tests the real sync protocol but is **not evidence of AnkiWeb or phone delivery**. The production deployment never starts that test sync server.
 
-Stop MCP and Anki before copying the complete profile, media, MCP SQLite directory and credentials over encrypted transport. Preserve ownership and SQLite sidecars. Restore into a separate profile first. No scheduled backups or retention deletion are configured by this project. Existing Anki automatic profile backups do not replace an off-server restore test.
+`scripts/smoke-live.mjs` exercises the MCP against a real isolated collection. It requires `ANKI_SYNTHETIC_TEST=yes`, a private `ANKI_MCP_TOKEN_FILE`, and a provisioned `MCP Test` deck. It leaves a fixture note. Never run it on a real account.
 
-An uncertain receipt blocks further writes. `reconcile_operation` only reads back; it never repeats a write. If it remains uncertain, inspect the named operation and actual Anki note before operator recovery. Do not delete receipts to force a retry. For a failed post-write sync, use `sync_anki` after resolving the cause; do not recreate the card.
+## Recovery and migration
+
+The runtime takes an exclusive filesystem lock for its entire lifetime. Stop both containers before offline account commands or copying state. Preserve the collection, media, sync auth, MCP receipts and token database together. Never edit or merge Anki SQLite directly. Test restores in a separate directory and encrypt off-server copies. No backup schedule or retention deletion is enabled here.
+
+Running/uncertain write receipts require read-back reconciliation; never delete them to force a retry. A failed post-write sync does not undo the saved card. Resolve authentication/full-sync requirements and retry sync, not card creation. Device delivery remains a separate check.
+
+Previous desktop-based test profiles can remain stopped as recovery copies. They are not mounted by the headless production setup and must not run concurrently against its data.

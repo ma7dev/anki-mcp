@@ -9,7 +9,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: docker build -f deploy/Dockerfile.headless -t anki-headless:test .
+      - run: docker run --rm -v "$PWD:/work:ro" --entrypoint python anki-headless:test /work/test/headless_test.py
+      - name: Test isolated headless sync
+        run: |
+          docker run -d --name synthetic-sync --read-only --tmpfs /tmp -e SYNC_BASE=/tmp/sync -e SYNC_USER1=synthetic:test-only-not-a-real-account --entrypoint python anki-headless:test -m anki.syncserver
+          trap 'docker rm -f synthetic-sync' EXIT
+          docker run --rm --network container:synthetic-sync -v "$PWD:/work:ro" --entrypoint python anki-headless:test /work/test/headless_sync.py

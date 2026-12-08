@@ -5,11 +5,13 @@ services:
   anki:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.anki
+      dockerfile: deploy/Dockerfile.headless
     init: true
+    read_only: true
+    tmpfs: [/tmp]
     restart: unless-stopped
-    mem_limit: 650m
-    pids_limit: 256
+    mem_limit: 256m
+    pids_limit: 64
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     ports: ["127.0.0.1:18743:18743"]

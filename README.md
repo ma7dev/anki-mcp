@@ -1,12 +1,12 @@
 # Anki MCP
 
-Run a TypeScript MCP server next to Anki on your laptop or Linux VPS. Read managed cards, prepare source-linked questions, approve edits and synchronize through AnkiWeb. Obsidian holds the explanations; Anki holds recall tests and actual review history.
+Run a TypeScript MCP server with Anki on your laptop or a headless core on your Linux VPS. Read managed cards, prepare source-linked questions, approve edits and synchronize through AnkiWeb. Obsidian holds the explanations; Anki holds recall tests and actual review history.
 
 ```mermaid
 flowchart LR
   Client["MCP client / optional ChatGPT gateway"] --> MCP["TypeScript MCP + SQLite receipts"]
-  MCP --> AC["Loopback AnkiConnect"]
-  AC --> Anki["Persistent Anki profile"]
+  MCP --> AC["Loopback Anki bridge"]
+  AC --> Anki["Headless Anki core / local desktop"]
   Anki <--> Web["AnkiWeb"]
   Web <--> Phone["AnkiDroid / AnkiMobile"]
 ```
@@ -29,7 +29,7 @@ flowchart LR
 
 ## Local setup
 
-Requires Node.js 24+, Anki and the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159). Configure AnkiConnect on `127.0.0.1:8765` with a strong API key. Keep that key in a private `anki-key` file beside your YAML. Never expose AnkiConnect to the internet.
+For a VPS, use the [headless setup](docs/VPS.md)—no desktop or AnkiConnect add-on is needed. For an existing laptop desktop, set `anki.backend: ankiconnect`; it requires Node.js 24+, Anki and the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159). Configure AnkiConnect on `127.0.0.1:8765` with a strong API key. Keep that key in a private `anki-key` file beside your YAML. Never expose AnkiConnect to the internet.
 
 ```sh
 npm ci
@@ -47,12 +47,12 @@ For stdio, use `serve --transport stdio --config /absolute/server.yaml`; it trus
 
 ## Sync and limits
 
-Set `anki.allow_sync: true` only after signing in through Anki and resolving the initial sync direction. `sync_after_write: true` syncs before a change, checks its revision, writes and reads it back, then syncs again. A sync failure after saving does not undo the card; the receipt reports `failed_or_unknown`. A completed server sync is **not** proof that a phone has synced. Full-sync conflicts require an operator; the MCP never chooses an overwrite direction.
+Set `anki.allow_sync: true` only after signing in through the headless terminal CLI (or local Anki Desktop) and resolving the initial sync direction. `sync_after_write: true` syncs before a change, checks its revision, writes and reads it back, then syncs again. A sync failure after saving does not undo the card; the receipt reports `failed_or_unknown`. A completed server sync is **not** proof that a phone has synced. Full-sync conflicts require an explicit offline operator command; the MCP never chooses an overwrite direction.
 
-Reads return at most ten notes / approximately 120 KiB per page and 100 KiB per note. AnkiConnect responses are capped at 2 MiB; very large ID searches fail safely. Front/back inputs are plain text, escaped before storage, each limited to 8,000 characters. Only `MCP Source Basic v1` notes entirely within allowed decks can be read or edited. Existing card formats require a separately reviewed migration.
+Reads return at most ten notes / approximately 120 KiB per page and 100 KiB per note. Anki bridge responses are capped at 2 MiB; very large ID searches fail safely. Front/back inputs are plain text, escaped before storage, each limited to 8,000 characters. Only `MCP Source Basic v1` notes entirely within allowed decks can be read or edited. Existing card formats require a separately reviewed migration.
 
 Run one MCP writer per profile. Do not edit the same notes simultaneously in Anki's UI. Revisions cannot provide an atomic compare-and-swap against another device or desktop editor. Note content is untrusted. Host-reported approval is not proof against a malicious writable-token holder.
 
 [Security](SECURITY.md) · [Clients](docs/CLIENTS.md) · [Gateway](docs/GATEWAY.md) · [Scope](docs/INTEGRATIONS.md) · [Changelog](CHANGELOG.md) · [Agent setup skill](skills/anki-mcp-setup/SKILL.md)
 
-Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). MCP code is MIT licensed. The optional container installs separately licensed Anki/Qt/AnkiConnect components; retain their licenses and comply with their redistribution terms. Independent project, not endorsed by Anki or AI providers.
+Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). MCP code is MIT licensed. The optional container installs separately licensed Anki core components; retain their licenses and comply with their redistribution terms. Independent project, not endorsed by Anki or AI providers.

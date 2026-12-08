@@ -1,6 +1,0 @@
-# TEMPORARY: overlay for sign-in. Access only over SSH. Remove after setup.
-services:
-  anki:
-    environment:
-      ANKI_ADMIN_CONSOLE: "1"
-    ports: ["127.0.0.1:16080:6080"]

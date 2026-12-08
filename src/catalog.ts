@@ -36,7 +36,7 @@ export const schemas = {
 const descriptions: Record<keyof typeof schemas, string> = {
   get_version: "Report the installed Anki MCP version.",
   anki_status:
-    "Check AnkiConnect, allowed decks and whether synchronization is enabled. Does not prove phone delivery.",
+    "Check the Anki runtime, allowed decks and whether synchronization is enabled. Does not prove phone delivery.",
   list_anki_notes:
     "Read a bounded page of managed notes in an exact allowed deck. Follow next_cursor.",
   read_anki_note:
@@ -48,7 +48,7 @@ const descriptions: Record<keyof typeof schemas, string> = {
   reconcile_operation:
     "Read back a running/uncertain operation. Never retries a write; unresolved operations require operator inspection.",
   sync_anki:
-    "Synchronize with configured AnkiWeb account. Requires YAML opt-in. May require an operator to resolve a full-sync prompt. Does not prove delivery to a phone.",
+    "Synchronize with configured AnkiWeb account. Requires YAML opt-in. May require an operator to resolve a operator full-sync step. Does not prove delivery to a phone.",
 };
 export const catalog = Object.entries(schemas).map(([name, schema]) => ({
   name,

@@ -12,6 +12,7 @@ export const escape = (s: string) =>
     .replaceAll("'", "&#39;")
     .replaceAll("\n", "<br>");
 export type AnkiConfig = {
+  backend?: "headless" | "ankiconnect";
   url: string;
   key: string;
   allowed_decks: string[];
@@ -30,7 +31,7 @@ export class Anki {
       u.hash ||
       u.pathname !== "/"
     )
-      throw Error("AnkiConnect must use a loopback HTTP URL");
+      throw Error("Anki bridge must use a loopback HTTP URL");
   }
   async api(
     action: string,
@@ -52,10 +53,10 @@ export class Anki {
       });
     } catch {
       throw Error(
-        "AnkiConnect unavailable or outcome unknown; reconcile before retrying",
+        "Anki bridge unavailable or outcome unknown; reconcile before retrying",
       );
     }
-    if (!r.ok) throw Error("AnkiConnect HTTP failure");
+    if (!r.ok) throw Error("Anki bridge HTTP failure");
     const reader = r.body!.getReader();
     let size = 0;
     const chunks: Uint8Array[] = [];
@@ -65,7 +66,7 @@ export class Anki {
       size += value.length;
       if (size > 2 * 1024 * 1024) {
         await reader.cancel();
-        throw Error("AnkiConnect response exceeds budget");
+        throw Error("Anki bridge response exceeds budget");
       }
       chunks.push(value);
     }
@@ -73,14 +74,22 @@ export class Anki {
     try {
       data = JSON.parse(Buffer.concat(chunks).toString());
     } catch {
-      throw Error("Invalid AnkiConnect response");
+      throw Error("Invalid Anki bridge response");
     }
     // Do not forward raw upstream errors (they can contain private content).
+    if (data.error === "full_sync_required_operator_action")
+      throw Error(
+        "Full sync requires an explicit offline operator command; no overwrite direction was selected",
+      );
+    if (data.error === "authentication_required")
+      throw Error(
+        "AnkiWeb authentication is required; use the operator terminal login",
+      );
     if (data.error)
       throw Error(
         action === "sync"
-          ? "Sync failed: check Anki login, network or full-sync prompt"
-          : "AnkiConnect rejected operation",
+          ? "Sync failed: check authentication, network or required operator full sync"
+          : "Anki bridge rejected operation",
       );
     return data.result;
   }
@@ -94,7 +103,8 @@ export class Anki {
     const decks = await this.api("deckNames");
     return {
       status: "healthy",
-      anki_connect_version: version,
+      runtime: this.config.backend ?? "ankiconnect",
+      bridge_protocol_version: version,
       decks: decks.filter((d: string) => this.config.allowed_decks.includes(d)),
       allow_sync: this.config.allow_sync,
       sync_after_write: this.config.sync_after_write,

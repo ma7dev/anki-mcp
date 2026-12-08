@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+- Replace the VPS desktop/Xvfb/VNC setup with the official headless Anki core and a small private bridge.
+- Keep the MCP in TypeScript; add terminal-only login and explicit full-sync commands.
+- Test real core persistence, absence of Qt, media synchronization and two-way collection sync using a disposable local server.
+- Preserve optional protobuf auth fields so missing timeouts retain their defaults.
+
+
 - Replace synthetic example tools with guarded AnkiConnect reads and source-linked create/update operations.
 - Persist exact approvals and running/uncertain/completed receipts in SQLite; reconcile lost responses without duplicate writes.
 - Add opt-in sync before/after writes and separate sync/delivery results.
-- Add persistent Linux Anki runtime, private operator console, health checks, provisioning and real-MCP acceptance scripts.
+- Add persistent headless Linux Anki runtime, operator-only account CLI, health checks, provisioning and real-MCP acceptance scripts.
 - Verify real VPS mutations and restart persistence; document remaining AnkiWeb/device acceptance.
 
 

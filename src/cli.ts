@@ -22,6 +22,7 @@ const schema = z
     writes: z.boolean().default(false),
     anki: z
       .object({
+        backend: z.enum(["headless", "ankiconnect"]).default("headless"),
         url: z.string().default("http://127.0.0.1:8765"),
         key_file: z.string().min(1),
         allowed_decks: z
@@ -66,6 +67,7 @@ async function main() {
         port: 18743,
         writes: false,
         anki: {
+          backend: "headless",
           url: "http://127.0.0.1:8765",
           key_file: "anki-key",
           allowed_decks: ["MCP Test"],

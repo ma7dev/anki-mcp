@@ -30,7 +30,7 @@ try {
     action: "create",
     deck: "MCP Test",
     front: `What verifies ${seed}?`,
-    back: "A read-back through real AnkiConnect on the VPS.",
+    back: "A read-back through the real Anki runtime on the VPS.",
     source: "fixture://vps-acceptance",
     source_revision: createHash("sha256")
       .update("synthetic fixture")
