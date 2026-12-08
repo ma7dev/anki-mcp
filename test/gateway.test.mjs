@@ -87,6 +87,7 @@ test("Token is forwarded only to its bound public URL", async () => {
     if (String(url).startsWith("https://cloudflare-dns.com/"))
       return Response.json(dns);
     count++;
+    assert.equal(JSON.parse(options.body).params.name, "anki_status");
     assert.equal(url, endpoint);
     assert.equal(options.redirect, "manual");
     assert.equal(options.headers.Authorization, "Bearer " + token);

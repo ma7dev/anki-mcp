@@ -159,7 +159,7 @@ export async function handle(
   const url = new URL(req.url);
   if (url.pathname !== "/mcp")
     return new Response(
-      "Anki MCP. Configure your self-hosted server URL in this plugin’s ChatGPT settings. Source and setup: https://github.com/ma7dev/mcp-template",
+      "Anki MCP. Configure your self-hosted server URL in this plugin’s ChatGPT settings. Source and setup: https://github.com/ma7dev/anki-mcp",
       { headers: { "Content-Type": "text/plain;charset=utf-8" } },
     );
   if (req.method !== "POST")
@@ -353,7 +353,7 @@ export async function handle(
         id: 1,
         method: "tools/call",
         params: {
-          name: name === "connection.test" ? "get_health_tool" : name,
+          name: name === "connection.test" ? "anki_status" : name,
           arguments: name === "connection.test" ? {} : args,
           ...(typeof rpc.params?._meta?.["openai/session"] === "string" &&
           rpc.params._meta["openai/session"].length > 0 &&
@@ -434,7 +434,7 @@ export async function handle(
       error instanceof Error &&
       [
         "Enter your HTTPS MCP URL.",
-        "Use https://your-host/mcp without credentials, query parameters or a custom port.",
+        "Use a public HTTPS MCP endpoint path without credentials, query parameters or a custom port.",
         "Use a public DNS hostname.",
         "Only connection settings can be changed.",
         "Invalid access token.",
