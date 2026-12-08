@@ -15,6 +15,8 @@ flowchart LR
 Requires Linux amd64 and Docker Compose. Anki 26.5 and its core dependencies are pinned in `deploy/headless-requirements.lock`; update deliberately and rerun the integration tests. The bridge uses version-specific core APIs, including the full-sync backend API. Treat this as a maintained integration, not a stable public Anki REST API.
 
 ```sh
+git clone https://github.com/ma7dev/anki-mcp.git
+cd anki-mcp
 mkdir -p .state/anki/{profile,mcp,config}
 chmod 700 .state/anki .state/anki/{profile,mcp,config}
 openssl rand -hex 32 > .state/anki/config/anki-key
@@ -54,7 +56,13 @@ docker compose -f deploy/compose.yaml up -d
 docker compose -f deploy/compose.yaml exec mcp node scripts/provision.mjs /config/server.yaml
 ```
 
-Provisioning creates the managed model/decks. Set `writes: true`, `anki.allow_sync: true` and optionally `sync_after_write: true` when ready, then restart MCP. Issue the MCP token separately using its CLI. A model/schema change may require a full sync. Normal MCP sync refuses to choose an overwrite direction. An operator may deliberately run `upload --confirm-full-sync` with both services stopped, **only after verifying that the server collection is complete and authoritative**. It replaces the cloud collection; never run it merely to dismiss an error.
+Provisioning creates the managed model/decks. Set `writes: true`, `anki.allow_sync: true` and optionally `sync_after_write: true` when ready, then restart MCP. Issue the MCP token separately using its CLI:
+
+```sh
+docker compose -f deploy/compose.yaml exec mcp node dist/cli.js token create --scope read-write --config /config/server.yaml
+```
+
+Copy the printed token directly into the app settings. Use `--scope read` for a read-only client. A model/schema change may require a full sync. Normal MCP sync refuses to choose an overwrite direction. An operator may deliberately run `upload --confirm-full-sync` with both services stopped, **only after verifying that the server collection is complete and authoritative**. It replaces the cloud collection; never run it merely to dismiss an error.
 
 ## Verify
 

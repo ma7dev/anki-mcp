@@ -17,6 +17,10 @@ flowchart LR
 
 | Tool | Behavior |
 |---|---|
+| `learning_workflow` | On-demand connected-learning guidance |
+| `check_source_revision` | Compare recorded provenance with a supplied source revision |
+| `learning_signals` | Bounded actual review counters; not a mastery score |
+| `read_recovery_snapshot` | Inspect an owner/chat-bound pre-edit snapshot |
 | `get_version` | Installed MCP version |
 | `anki_status` | Connection, allowed decks and sync configuration |
 | `list_anki_notes` / `read_anki_note` | Bounded managed-note reads, revisions and actual card statistics |
@@ -27,11 +31,27 @@ flowchart LR
 
 `request_id` is a stable key for one intended change. Reuse it only for an identical retry. Updates require the last-read note revision. SQLite persists pending/running/uncertain/completed receipts; unresolved external writes block new writes. A source path and SHA-256 revision record the supplied provenance, not factual verification. Read sources through your Obsidian MCP first; this service does not mount or edit a vault.
 
+## Use the public app
+
+The ChatGPT app is **Anki (Self-hosting)**: [open the app](https://anki-vault-ma7-20261206.mazen-ota.chatgpt.site). The source is MIT licensed. Each person must run their **own server** and save their own URL and token; installing this app does not grant access to the author's data or include hosting.
+
+1. Set up your backend using the instructions below. For access while your laptop is off, run it on an always-on server.
+2. Expose only the authenticated MCP endpoint through HTTPS, such as `https://tools.example.com/anki`. Keep storage and internal bridges private.
+3. Open the app's connection settings in ChatGPT. Save the server URL and paste the token into **Access token**, never into chat or the URL.
+4. Reopen settings to confirm the URL persists. The token field stays blank by design; a blank field does not mean the saved token is missing.
+5. Ask the app to check its connection, then read a disposable test card. Enable writes only when ready and verify an approved test change before using important data.
+
+Changing the URL clears its saved token. A blank token on save preserves an existing token. If authentication fails, check expiry/revocation and save a replacement token for the exact URL. Settings belong to the signed-in user. The hosted gateway operator can decrypt tokens and see forwarded content; deploy your own gateway if that trust does not fit your needs.
+
+Public link access is separate from ChatGPT directory listing or availability in every client/account. Local tests and live owner checks do not replace a second-user onboarding or phone test.
+
 ## Local setup
 
 For a VPS, use the [headless setup](docs/VPS.md)—no desktop or AnkiConnect add-on is needed. For an existing laptop desktop, set `anki.backend: ankiconnect`; it requires Node.js 24+, Anki and the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159). Configure AnkiConnect on `127.0.0.1:8765` with a strong API key. Keep that key in a private `anki-key` file beside your YAML. Never expose AnkiConnect to the internet.
 
 ```sh
+git clone https://github.com/ma7dev/anki-mcp.git
+cd anki-mcp
 npm ci
 npm test
 node dist/cli.js init --config /absolute/server.yaml
@@ -64,3 +84,5 @@ Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). MCP 
 `learning_signals` returns a bounded page of actual review counters and source links. It does not expose full review history, rank an entire collection, or diagnose mastery. `check_source_revision` compares a card's recorded provenance against a source identifier and SHA-256 supplied after reading the source; it does not independently access the vault.
 
 Every new update preserves its pre-edit content in private SQLite before dispatch. Successful receipts include the operation ID and recovery availability. Use `read_recovery_snapshot` with the original actor/chat to inspect it, then prepare a separately approved update against the current revision. Snapshots preserve Anki HTML fields; they are not automatically accepted as plain-text input. Old edits predating this feature cannot be recovered through it. Card IDs and scheduling remain unchanged. Keep state backed up; snapshots are not off-server backups.
+
+[Verification record](docs/VERIFICATION.md)

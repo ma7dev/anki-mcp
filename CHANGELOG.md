@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document public self-hosting app onboarding, per-user URL/token isolation, verification limits and troubleshooting.
+
 - Negotiate AnkiWeb regional endpoints before full sync; verify server media state and retain download-only initialization.
 
 
