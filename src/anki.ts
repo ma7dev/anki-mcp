@@ -167,6 +167,43 @@ export class Anki {
     }
     return { notes, next_cursor: null };
   }
+  async sourceStatus(id: number, source: string, revision: string) {
+    const note = await this.read(id);
+    const sameSource = note.fields.Source === escape(source);
+    return {
+      id,
+      source,
+      stored_source: note.fields.Source,
+      stored_revision: note.fields.SourceRevision,
+      supplied_revision: revision,
+      status: !sameSource
+        ? "different_source"
+        : note.fields.SourceRevision === revision
+          ? "matches_supplied_revision"
+          : "source_changed",
+      independently_verified: false,
+    };
+  }
+  async learningSignals(deck: string, after: number, limit: number) {
+    const page = await this.list(deck, after, limit);
+    return {
+      notes: page.notes.map((n) => ({
+        id: n.id,
+        source: n.fields.Source,
+        source_revision: n.fields.SourceRevision,
+        cards: n.cards,
+        signal: n.cards.some((c: any) => c.lapses > 0)
+          ? "investigate_recall_or_card_quality"
+          : n.cards.every((c: any) => c.reps === 0)
+            ? "not_reviewed"
+            : "no_lapse_signal",
+      })),
+      next_cursor: page.next_cursor,
+      scope: "this_page_only",
+      interpretation:
+        "Scheduling counters are not mastery, recent review history, or proof of a conceptual gap. Read the source and inspect card quality before proposing changes.",
+    };
+  }
   async findOperation(id: string) {
     return this.api("findNotes", {
       query: `note:"${MODEL}" "OperationId:${id}"`,

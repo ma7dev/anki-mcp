@@ -128,3 +128,50 @@ test("receipts persist across database reopen; post-write sync failure keeps sav
   assert.equal(f.writes, 1);
   assert.equal(syncCalls, 2);
 });
+
+test("source changes and recall signals do not mutate cards", async (t) => {
+  const { s, f } = setup(t);
+  const p = s.request("a", "c", change);
+  const n = (await s.approve("a", "c", p.approval_id, true)).note;
+  assert.equal(
+    (await f.anki.sourceStatus(n.id, change.source, change.source_revision))
+      .status,
+    "matches_supplied_revision",
+  );
+  assert.equal(
+    (await f.anki.sourceStatus(n.id, change.source, "b".repeat(64))).status,
+    "source_changed",
+  );
+  assert.equal(
+    (await f.anki.sourceStatus(n.id, "other", change.source_revision)).status,
+    "different_source",
+  );
+  const page = await f.anki.learningSignals("MCP Test", 1, 5);
+  assert.equal(page.notes[0].signal, "investigate_recall_or_card_quality");
+  assert.equal(page.scope, "this_page_only");
+  assert.equal(f.writes, 1);
+});
+test("pre-edit snapshot is durable, owner-bound and preserves original content", async (t) => {
+  const { s, f } = setup(t);
+  const p = s.request("a", "c", change);
+  const n = (await s.approve("a", "c", p.approval_id, true)).note;
+  const q = s.request("a", "c", {
+    ...change,
+    request_id: "edit-recovery",
+    action: "update",
+    id: n.id,
+    expected_revision: n.revision,
+    back: "Replacement",
+  });
+  const result = await s.approve("a", "c", q.approval_id, true);
+  assert.equal(result.recovery_available, true);
+  assert.equal(result.approval_id, q.approval_id);
+  assert.deepEqual(s.recoverySnapshot("a", "c", q.approval_id).note, n);
+  assert.throws(() => s.recoverySnapshot("b", "c", q.approval_id), /owner/);
+  assert.throws(() => s.recoverySnapshot("a", "other", q.approval_id), /owner/);
+  assert.throws(
+    () => s.recoverySnapshot("a", "c", p.approval_id),
+    /No pre-edit/,
+  );
+  assert.deepEqual(result.note.cards, n.cards);
+});

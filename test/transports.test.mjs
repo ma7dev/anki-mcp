@@ -82,12 +82,16 @@ for (const mode of ["stdio", "http"])
       tokenStore?.db.close();
     });
     await client.connect(transport);
-    assert.equal((await client.listTools()).tools.length, 8);
+    assert.equal((await client.listTools()).tools.length, 12);
     const call = async (name, args = {}) =>
       await client.callTool({ name, arguments: args });
     assert.equal(
       (await call("anki_status")).structuredContent.status,
       "healthy",
+    );
+    assert.ok(
+      (await call("learning_workflow", { mode: "resume" })).structuredContent
+        .steps.length,
     );
     const pending = (await call("request_change", change)).structuredContent;
     assert.equal(pending.saved, false);

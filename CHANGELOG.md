@@ -31,3 +31,11 @@
 - SQLite exact-operation approvals, revision checks, audit events and durable replay receipts.
 - Optional authenticated ChatGPT gateway with encrypted per-user connection settings.
 - Synthetic transport, isolation and gateway security tests; documented integration boundaries.
+
+### Connected learning and recovery
+
+- Added portable resume, recall, interview, capture, research and recovery workflows through MCP discovery.
+- Added paginated learning signals using real scheduling counters, explicitly distinct from mastery or review history.
+- Added caller-evidence source revision comparisons without mounting private vaults.
+- Preserved pre-edit snapshots in SQLite schema 2; exposed owner/chat-bound reads and receipt recovery IDs.
+- Added regression and real HTTP/stdio checks; existing external-write reconciliation remains intact.

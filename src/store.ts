@@ -21,12 +21,13 @@ export class Store {
     const version = Number(
       (this.db.prepare("PRAGMA user_version").get() as any).user_version,
     );
-    if (version > 1) throw Error("Unsupported state schema");
+    if (version > 2) throw Error("Unsupported state schema");
     this.db
       .exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY,actor TEXT NOT NULL,context TEXT NOT NULL,request_id TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,expires INTEGER NOT NULL,result TEXT,UNIQUE(actor,context,request_id));
  CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,operation TEXT,event TEXT,at INTEGER);
- PRAGMA user_version=1;`);
+ CREATE TABLE IF NOT EXISTS recovery(operation TEXT PRIMARY KEY REFERENCES operations(id),snapshot TEXT NOT NULL,at INTEGER NOT NULL);
+ PRAGMA user_version=2;`);
   }
   close() {
     this.db.close();
@@ -84,6 +85,20 @@ export class Store {
       .get(id, actor, context) as any;
     if (!r) throw Error("Invalid or wrong-owner operation");
     return r;
+  }
+  recoverySnapshot(actor: string, context: string, id: string) {
+    this.owned(actor, context, id);
+    const row = this.db
+      .prepare("SELECT snapshot,at FROM recovery WHERE operation=?")
+      .get(id) as any;
+    if (!row) throw Error("No pre-edit snapshot for this operation");
+    return {
+      approval_id: id,
+      captured_at: row.at,
+      note: JSON.parse(row.snapshot),
+      restore:
+        "Read the current note, prepare a new update using its revision and the prior content, then obtain approval. Scheduling is never restored or changed.",
+    };
   }
   async approve(actor: string, context: string, id: string, approve: boolean) {
     return this.serial(async () => {
@@ -155,6 +170,9 @@ export class Store {
             before.cards.some((card: any) => card.deck !== c.deck)
           )
             throw Error("Revision or deck conflict; read again");
+          this.db
+            .prepare("INSERT INTO recovery VALUES(?,?,?)")
+            .run(id, JSON.stringify(before), this.now());
           dispatched = true;
           await this.anki.api("updateNoteFields", {
             note: { id: c.id, fields: this.anki.fields(c, id) },
@@ -221,6 +239,9 @@ export class Store {
     }
     const result = {
       saved: true,
+      approval_id: id,
+      action: c.action,
+      recovery_available: c.action === "update",
       note,
       sync: { status: "not_requested", device_delivery_verified: false },
     };

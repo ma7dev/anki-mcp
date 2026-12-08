@@ -56,3 +56,11 @@ Run one MCP writer per profile. Do not edit the same notes simultaneously in Ank
 [Security](SECURITY.md) · [Clients](docs/CLIENTS.md) · [Gateway](docs/GATEWAY.md) · [Scope](docs/INTEGRATIONS.md) · [Changelog](CHANGELOG.md) · [Agent setup skill](skills/anki-mcp-setup/SKILL.md)
 
 Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). MCP code is MIT licensed. The optional container installs separately licensed Anki core components; retain their licenses and comply with their redistribution terms. Independent project, not endorsed by Anki or AI providers.
+
+## Connected learning
+
+`learning_workflow` supplies portable guidance for `resume`, `recall`, `interview`, `capture`, `research`, and `recover`. These are on-demand workflows carried out by the agent with connected Obsidian and Anki tools, not autonomous ingestion or background monitoring. Session notes live in your configured vault; no personal directory or topic is hardcoded.
+
+`learning_signals` returns a bounded page of actual review counters and source links. It does not expose full review history, rank an entire collection, or diagnose mastery. `check_source_revision` compares a card's recorded provenance against a source identifier and SHA-256 supplied after reading the source; it does not independently access the vault.
+
+Every new update preserves its pre-edit content in private SQLite before dispatch. Successful receipts include the operation ID and recovery availability. Use `read_recovery_snapshot` with the original actor/chat to inspect it, then prepare a separately approved update against the current revision. Snapshots preserve Anki HTML fields; they are not automatically accepted as plain-text input. Old edits predating this feature cannot be recovered through it. Card IDs and scheduling remain unchanged. Keep state backed up; snapshots are not off-server backups.
