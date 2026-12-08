@@ -127,6 +127,32 @@ class HeadlessTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsupported_action"):
                 self.core.call(action, {})
 
+    def test_full_download_uses_negotiated_endpoint(self):
+        self.core.save_auth(
+            module.sync_pb2.SyncAuth(
+                hkey="synthetic", endpoint="https://initial.example/"
+            )
+        )
+        original = self.core.col
+        fake = Mock()
+        fake.note_count.return_value = 0
+        fake.sync_collection.return_value = module.sync_pb2.SyncCollectionResponse(
+            required=module.sync_pb2.SyncCollectionResponse.FULL_SYNC,
+            new_endpoint="https://regional.example/",
+            server_media_usn=12,
+        )
+        fake.media_sync_status.return_value.active = False
+        self.core.col = fake
+        try:
+            self.core.full_sync(False, True)
+            request = fake._backend.full_upload_or_download.call_args.args[0]
+            self.assertEqual(request.auth.endpoint, "https://regional.example/")
+            self.assertFalse(request.upload)
+            self.assertEqual(request.server_usn, 12)
+            self.assertEqual(self.core.auth().endpoint, "https://regional.example/")
+        finally:
+            self.core.col = original
+
     def test_no_desktop_dependencies(self):
         self.assertIsNone(importlib.util.find_spec("aqt"))
         self.assertIsNone(importlib.util.find_spec("PyQt6"))

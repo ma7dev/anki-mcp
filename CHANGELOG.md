@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Negotiate AnkiWeb regional endpoints before full sync; verify server media state and retain download-only initialization.
+
+
 - Replace the VPS desktop/Xvfb/VNC setup with the official headless Anki core and a small private bridge.
 - Keep the MCP in TypeScript; add terminal-only login and explicit full-sync commands.
 - Test real core persistence, absence of Qt, media synchronization and two-way collection sync using a disposable local server.

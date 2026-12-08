@@ -93,10 +93,18 @@ class Core:
                 "Refusing download over nonempty local collection; use a fresh directory"
             )
         auth = self.auth()
+        # AnkiWeb can redirect a newly authenticated account to a regional host.
+        # Perform the same negotiation as a normal Anki client before full sync.
+        out = self.col.sync_collection(auth, False)
+        if out.new_endpoint:
+            auth.endpoint = out.new_endpoint
+        self.save_auth(auth)
         self.col.close_for_full_sync()
         try:
             self.col._backend.full_upload_or_download(
-                sync_pb2.FullUploadOrDownloadRequest(auth=auth, upload=upload)
+                sync_pb2.FullUploadOrDownloadRequest(
+                    auth=auth, upload=upload, server_usn=out.server_media_usn
+                )
             )
         finally:
             self.col.reopen(after_full_sync=True)
