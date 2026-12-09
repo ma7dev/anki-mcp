@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-export const VERSION = "2026.12.8";
+export const VERSION = "2026.12.10";
 export const MODEL = "MCP Source Basic v1";
 export const hash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");

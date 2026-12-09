@@ -1,17 +1,19 @@
 {
   "name": "@ma7dev/anki-mcp",
-  "version": "2026.12.8",
-  "private": true,
+  "version": "2026.12.10",
+  "private": false,
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && tsc",
     "build:gateway": "esbuild gateway/index.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/gateway/index.js",
     "test": "npm run build && npm run check:gateway && npm run build:gateway && node --test test/*.test.mjs",
     "check:gateway": "tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck gateway/index.ts",
-    "start": "node dist/cli.js serve"
+    "start": "node dist/cli.js serve",
+    "prepack": "npm run build",
+    "test:package": "node scripts/package-smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -36,5 +38,19 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ma7dev/anki-mcp.git"
+  },
+  "files": [
+    "dist/*.js",
+    "config/*.example.yaml",
+    "README.md",
+    "docs/",
+    "SECURITY.md",
+    "NOTICE.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "skills/"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

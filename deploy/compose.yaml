@@ -28,6 +28,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.mcp
+      args:
+        VERSION: ${ANKI_MCP_VERSION:?Set ANKI_MCP_VERSION to a published exact version}
     network_mode: service:anki
     depends_on:
       anki:

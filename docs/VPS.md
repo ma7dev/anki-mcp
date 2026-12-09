@@ -25,6 +25,7 @@ cp config/server.example.yaml .state/anki/config/server.yaml
 # YAML: state: /state, host: 0.0.0.0, anki.key_file: /config/anki-key.
 # Keep writes and synchronization disabled until account setup is checked.
 sudo chown -R 1000:1000 .state/anki
+export ANKI_MCP_VERSION=2026.12.10 # Must already be published on npm.
 docker compose -f deploy/compose.yaml build
 ```
 
@@ -53,13 +54,13 @@ This downloads AnkiWeb; it never uploads an empty local collection. The command 
 ```sh
 docker compose -f deploy/compose.yaml up -d
 # After setting exact allowed decks in private YAML:
-docker compose -f deploy/compose.yaml exec mcp node scripts/provision.mjs /config/server.yaml
+docker compose -f deploy/compose.yaml exec mcp /app/node_modules/.bin/anki-mcp provision --config /config/server.yaml
 ```
 
 Provisioning creates the managed model/decks. Set `writes: true`, `anki.allow_sync: true` and optionally `sync_after_write: true` when ready, then restart MCP. Issue the MCP token separately using its CLI:
 
 ```sh
-docker compose -f deploy/compose.yaml exec mcp node dist/cli.js token create --scope read-write --config /config/server.yaml
+docker compose -f deploy/compose.yaml exec mcp /app/node_modules/.bin/anki-mcp token create --scope read-write --config /config/server.yaml
 ```
 
 Copy the printed token directly into the app settings. Use `--scope read` for a read-only client. A model/schema change may require a full sync. Normal MCP sync refuses to choose an overwrite direction. An operator may deliberately run `upload --confirm-full-sync` with both services stopped, **only after verifying that the server collection is complete and authoritative**. It replaces the cloud collection; never run it merely to dismiss an error.

@@ -11,7 +11,7 @@ flowchart LR
   Web <--> Phone["AnkiDroid / AnkiMobile"]
 ```
 
-**First working slice:** Basic source-linked notes in explicitly allowed decks. No deletion, fabricated reviews, scheduling changes, arbitrary API calls, media uploads or existing-model migration. The npm package is not published yet; install from this repository. [VPS setup and verification](docs/VPS.md).
+**First working slice:** Basic source-linked notes in explicitly allowed decks. No deletion, fabricated reviews, scheduling changes, arbitrary API calls, media uploads or existing-model migration. Package releases install as `@ma7dev/anki-mcp`; the headless Anki core remains a separate runtime. [VPS setup and verification](docs/VPS.md).
 
 ## Tools
 
@@ -50,15 +50,11 @@ Public link access is separate from ChatGPT directory listing or availability in
 For a VPS, use the [headless setup](docs/VPS.md)—no desktop or AnkiConnect add-on is needed. For an existing laptop desktop, set `anki.backend: ankiconnect`; it requires Node.js 24+, Anki and the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159). Configure AnkiConnect on `127.0.0.1:8765` with a strong API key. Keep that key in a private `anki-key` file beside your YAML. Never expose AnkiConnect to the internet.
 
 ```sh
-git clone https://github.com/ma7dev/anki-mcp.git
-cd anki-mcp
-npm ci
-npm test
-node dist/cli.js init --config /absolute/server.yaml
+npx @ma7dev/anki-mcp@2026.12.10 init --config /absolute/server.yaml
 # Edit the YAML's allowed_decks and key_file for your setup.
-node scripts/provision.mjs /absolute/server.yaml
-node dist/cli.js token create --scope read --config /absolute/server.yaml
-node dist/cli.js serve --config /absolute/server.yaml
+npx @ma7dev/anki-mcp@2026.12.10 provision --config /absolute/server.yaml
+npx @ma7dev/anki-mcp@2026.12.10 token create --scope read --config /absolute/server.yaml
+npx @ma7dev/anki-mcp@2026.12.10 serve --config /absolute/server.yaml
 ```
 
 Provisioning creates the managed note type and configured decks; run it in a disposable profile first. For an existing AnkiWeb collection, complete its initial download **before** provisioning. See [configuration](config/server.example.yaml). Defaults are read-only, sync off, localhost port 18743. Enable `writes: true` and issue a separate `read-write` token when ready. Tokens expire after 30 days; create replacements and revoke old IDs through the CLI. Never paste tokens into chat, URLs or Git.
@@ -86,3 +82,7 @@ Created from [ma7dev/mcp-template](https://github.com/ma7dev/mcp-template). MCP 
 Every new update preserves its pre-edit content in private SQLite before dispatch. Successful receipts include the operation ID and recovery availability. Use `read_recovery_snapshot` with the original actor/chat to inspect it, then prepare a separately approved update against the current revision. Snapshots preserve Anki HTML fields; they are not automatically accepted as plain-text input. Old edits predating this feature cannot be recovered through it. Card IDs and scheduling remain unchanged. Keep state backed up; snapshots are not off-server backups.
 
 [Verification record](docs/VERIFICATION.md)
+
+## Package releases
+
+Tag `vYYYY.M.D` to run tests, install the packed artifact in a temporary directory, and publish to npm `latest` with provenance. The first publication requires a narrowly scoped `NPM_TOKEN` GitHub Actions secret; configure npm trusted publishing afterward. Keep credentials outside Git. Until the first publication succeeds, use `npm ci && npm run test:package` from a checkout to verify the artifact locally. Production deployments pin an exact version; they do not download `latest` on every restart.

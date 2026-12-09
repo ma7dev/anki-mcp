@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.10 — Installable npm package
+
+- Publish a restricted npm artifact with CLI setup, token management, serving and explicit provisioning.
+- Install a pinned npm version in the MCP container; keep the official Anki core runtime separate.
+- Add packed-artifact installation checks and tagged npm publication with provenance.
+
 ## Unreleased
 
 - Document public self-hosting app onboarding, per-user URL/token isolation, verification limits and troubleshooting.

@@ -13,6 +13,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:package
       - run: docker build -f deploy/Dockerfile.headless -t anki-headless:test .
       - run: docker run --rm -v "$PWD:/work:ro" --entrypoint python anki-headless:test /work/test/headless_test.py
       - name: Test isolated headless sync

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { TokenStore } from "./token-store.js";
+import { provision } from "./provision.js";
 import { Anki } from "./anki.js";
 import { Store } from "./store.js";
 import { server } from "./server.js";
@@ -53,7 +54,7 @@ async function main() {
     file = path.resolve(v.config ?? "config.yaml");
   if (v.help || !command) {
     console.log(
-      "anki-mcp init | serve [--transport http|stdio] | token create [--scope read|read-write] | token list | token revoke --id ID\nUse --config /absolute/config.yaml on every command.",
+      "anki-mcp init | provision | serve [--transport http|stdio] | token create [--scope read|read-write] | token list | token revoke --id ID\nUse --config /absolute/config.yaml on every command.",
     );
     return;
   }
@@ -102,12 +103,18 @@ async function main() {
     }
     return;
   }
-  if (command !== "serve") throw Error("Unknown command");
+  if (command !== "serve" && command !== "provision")
+    throw Error("Unknown command");
   const key = fs
     .readFileSync(path.resolve(path.dirname(file), c.anki.key_file), "utf8")
     .trim();
   if (key.length < 24)
     throw Error("AnkiConnect key must be at least 24 characters");
+  if (command === "provision") {
+    tokens.db.close();
+    await provision(new Anki({ ...c.anki, key }));
+    return;
+  }
   const store = new Store(state, c.writes, new Anki({ ...c.anki, key }));
   if (v.transport === "stdio") {
     tokens.db.close();
